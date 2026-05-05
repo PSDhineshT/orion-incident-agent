@@ -24,7 +24,12 @@ def query_cloudwatch(log_group: str, filter_pattern: str, time_range: str, deplo
     now_ms = int(time.time() * 1000)
     seconds = _TIME_RANGE_SECONDS.get(time_range, 7200)
     start_ms = now_ms - (seconds * 1000)
-    client = boto3.client("logs", region_name=settings.aws_region)
+    session = (
+        boto3.Session(profile_name=settings.cloudwatch_aws_profile)
+        if settings.cloudwatch_aws_profile
+        else boto3.Session()
+    )
+    client = session.client("logs", region_name=settings.aws_region)
     try:
         response = client.filter_log_events(
             logGroupName=log_group,

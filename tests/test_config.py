@@ -9,6 +9,8 @@ def test_settings_load_from_env():
         "KIBANA_URL": "https://kibana.test",
         "KIBANA_API_KEY": "kb-key",
         "CODEBASE_ROOT": "/tmp/pltsci-orion",
+        "CLAUDE_MODEL": "claude-opus-4-7",
+        "USE_BEDROCK": "false",
     }
     with patch.dict(os.environ, env):
         from importlib import reload

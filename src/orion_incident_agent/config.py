@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     kibana_url: str = ""
     kibana_api_key: str = ""
     aws_region: str = "us-east-1"
+    # AWS profile for CloudWatch — may differ from the Bedrock profile.
+    # Leave empty to use the default credential chain (e.g. same profile as shell).
+    cloudwatch_aws_profile: str = ""
     codebase_root: str = "/srv/pltsci/pltsci-orion"
     claude_model: str = "claude-opus-4-7"
     max_tool_turns: int = 10

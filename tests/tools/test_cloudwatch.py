@@ -12,6 +12,9 @@ _BASE_ENV = {
     "KIBANA_URL": "https://kibana.test",
     "KIBANA_API_KEY": "kb-key",
     "AWS_REGION": "us-east-1",
+    "CLOUDWATCH_AWS_PROFILE": "",  # no real profile in tests — moto handles auth
+    "USE_BEDROCK": "false",
+    "CLAUDE_MODEL": "claude-opus-4-7",
 }
 
 LOG_GROUP = "/orion/worker-queues"
