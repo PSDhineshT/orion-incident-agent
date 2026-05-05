@@ -10,7 +10,10 @@ from ..tools.codebase import search_codebase, read_codebase_file
 from .tool_registry import TOOLS
 from .system_prompt import QUERY_SYSTEM_PROMPT, SUMMARY_SYSTEM_PROMPT
 
-client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+if settings.use_bedrock:
+    client = anthropic.AnthropicBedrock(aws_region=settings.aws_bedrock_region)
+else:
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
 _LOG_SOURCE_TOOLS = {"query_datadog", "query_cloudwatch", "query_kibana"}
 
