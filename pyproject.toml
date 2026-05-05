@@ -1,0 +1,26 @@
+[project]
+name = "orion-incident-agent"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.29",
+    "anthropic>=0.28",
+    "httpx>=0.27",
+    "boto3>=1.34",
+    "python-dotenv>=1.0",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "httpx>=0.27",
+    "respx>=0.21",
+    "moto[logs]>=5",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
