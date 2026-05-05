@@ -14,8 +14,16 @@ pip install -e ".[dev]"
 
 ## Run
 
+The service uses AWS Bedrock (SSO) for Claude and CloudWatch. Authenticate first:
+
 ```bash
-uvicorn orion_incident_agent.main:app --reload
+aws sso login --profile "pltsci-legacy-main:Reader"
+```
+
+Then start with the profile set so boto3 picks it up for both Bedrock and CloudWatch:
+
+```bash
+AWS_PROFILE="pltsci-legacy-main:Reader" uvicorn orion_incident_agent.main:app --reload
 ```
 
 ## Test
