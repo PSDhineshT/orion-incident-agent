@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "attributes": {
+        "timestamp": "2026-05-05T13:24:00Z",
+        "level": "error",
+        "message": "GeocoderTimeoutException: Request timed out after 5000ms",
+        "attributes": {
+          "job_id": "JOB-8821",
+          "step_id": "STEP-44",
+          "service": "worker-geocoder"
+        }
+      }
+    }
+  ]
+}

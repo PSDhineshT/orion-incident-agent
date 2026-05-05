@@ -1,0 +1,111 @@
+import json
+from datetime import datetime, timezone
+import anthropic
+from ..config import settings
+from ..context import RequestContext
+from ..tools.datadog import query_datadog
+from ..tools.cloudwatch import query_cloudwatch
+from ..tools.kibana import query_kibana
+from ..tools.codebase import search_codebase, read_codebase_file
+from .tool_registry import TOOLS
+from .system_prompt import QUERY_SYSTEM_PROMPT, SUMMARY_SYSTEM_PROMPT
+
+client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+
+def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
+    deployment = context.deployment_code
+    try:
+        if name == "query_datadog":
+            result = query_datadog(
+                query=inputs["query"],
+                time_range=inputs["time_range"],
+                deployment=deployment,
+                level=inputs.get("level", "error"),
+            )
+        elif name == "query_cloudwatch":
+            result = query_cloudwatch(
+                log_group=inputs["log_group"],
+                filter_pattern=inputs["filter_pattern"],
+                time_range=inputs["time_range"],
+                deployment=deployment,
+            )
+        elif name == "query_kibana":
+            result = query_kibana(
+                query=inputs["query"],
+                time_range=inputs["time_range"],
+                deployment=deployment,
+            )
+        elif name == "search_codebase":
+            result = search_codebase(keyword=inputs["keyword"])
+        elif name == "read_codebase_file":
+            result = read_codebase_file(
+                path=inputs["path"],
+                line_hint=inputs.get("line_hint"),
+            )
+        else:
+            result = {"error": f"Unknown tool: {name}"}
+    except RuntimeError as e:
+        result = {"error": str(e)}
+    return json.dumps(result)
+
+
+def run_agent(question: str, context: RequestContext, summary_mode: bool = False) -> dict:
+    system = SUMMARY_SYSTEM_PROMPT if summary_mode else QUERY_SYSTEM_PROMPT
+    messages: list[dict] = [{"role": "user", "content": question}]
+    unavailable_sources: list[str] = []
+    turns = 0
+
+    while turns < settings.max_tool_turns:
+        response = client.messages.create(
+            model=settings.claude_model,
+            max_tokens=4096,
+            system=system,
+            tools=TOOLS,
+            messages=messages,
+        )
+        messages.append({"role": "assistant", "content": response.content})
+
+        if response.stop_reason == "end_turn":
+            break
+
+        if response.stop_reason == "tool_use":
+            tool_results = []
+            for block in response.content:
+                if block.type == "tool_use":
+                    raw_output = _execute_tool(block.name, block.input, context)
+                    parsed_output = json.loads(raw_output)
+                    if isinstance(parsed_output, dict) and "error" in parsed_output:
+                        error_val = parsed_output["error"]
+                        if error_val.endswith("_unavailable"):
+                            unavailable_sources.append(error_val.replace("_unavailable", ""))
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": raw_output,
+                    })
+            messages.append({"role": "user", "content": tool_results})
+            turns += 1
+        else:
+            break
+
+    final_text = ""
+    for block in response.content:
+        if hasattr(block, "text"):
+            final_text = block.text
+            break
+
+    try:
+        result = json.loads(final_text)
+    except (json.JSONDecodeError, TypeError):
+        result = {
+            "answer": final_text or "Unable to generate answer.",
+            "suggested_actions": [],
+            "evidence": [],
+        }
+
+    result["unavailable_sources"] = list(
+        set(unavailable_sources + result.get("unavailable_sources", []))
+    )
+    if summary_mode:
+        result.setdefault("generated_at", datetime.now(timezone.utc).isoformat())
+    return result

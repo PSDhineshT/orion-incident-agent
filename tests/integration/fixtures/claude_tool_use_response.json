@@ -1,0 +1,12 @@
+{
+  "id": "msg_123",
+  "type": "message",
+  "role": "assistant",
+  "stop_reason": "end_turn",
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"answer\": \"Job JOB-8821 is stalled because the geocoder service timed out 3 times.\", \"root_cause\": \"GeocoderTimeoutException in orion-geocoder — service degraded.\", \"evidence\": [{\"timestamp\": \"2026-05-05T13:24:00Z\", \"level\": \"error\", \"message\": \"GeocoderTimeoutException\", \"context\": {\"job_id\": \"JOB-8821\"}, \"source\": \"datadog\"}], \"code_context\": null, \"suggested_actions\": [\"Check geocoder health in Grafana\"], \"unavailable_sources\": []}"
+    }
+  ]
+}
