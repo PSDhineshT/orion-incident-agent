@@ -32,14 +32,17 @@ TOOLS = [
         "description": (
             "List available AWS CloudWatch log groups. "
             "ALWAYS call this before query_cloudwatch so you know which log groups exist. "
-            "Use the prefix parameter to narrow results, e.g. '/orion' or '/kage'."
+            "Log groups follow the pattern: pltsci-orion-<service>-group-<deployment>, "
+            "e.g. 'pltsci-orion-public-api-laravel-requests-group-kage'. "
+            "Always use prefix='pltsci-orion' to list all Orion groups, "
+            "then pick the ones ending in the deployment name."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "prefix": {
                     "type": "string",
-                    "description": "Optional log group name prefix to filter results, e.g. '/orion'",
+                    "description": "Log group name prefix. Use 'pltsci-orion' to find all Orion log groups.",
                 },
             },
             "required": [],

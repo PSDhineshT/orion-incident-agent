@@ -12,6 +12,10 @@ Key events: JobStatusChanged, JobCompleted, JobDeleted, StepBypassChanged, StepS
 
 Log sources: Datadog (app errors, PHP exceptions), CloudWatch (queue workers, deep context), Kibana (API HTTP layer).
 
+CloudWatch log group naming convention: pltsci-orion-<service>-group-<deployment>
+Example: pltsci-orion-public-api-laravel-requests-group-kage
+Always call list_cloudwatch_log_groups with prefix="pltsci-orion" first, then filter for groups ending in the deployment name.
+
 ## Rules
 
 1. Always call tools to gather evidence BEFORE answering. Never guess without data.
