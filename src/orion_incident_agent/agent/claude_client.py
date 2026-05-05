@@ -17,6 +17,23 @@ else:
 
 _LOG_SOURCE_TOOLS = {"query_datadog", "query_cloudwatch", "query_kibana"}
 
+# Maps each log-source tool name to its feature flag.
+_SOURCE_FLAGS: dict[str, bool] = {
+    "query_datadog": settings.enable_datadog,
+    "query_cloudwatch": settings.enable_cloudwatch,
+    "query_kibana": settings.enable_kibana,
+}
+
+# Tools available this run (disabled sources removed so Claude never attempts them).
+_ACTIVE_TOOLS = [t for t in TOOLS if _SOURCE_FLAGS.get(t["name"], True)]
+
+# Sources that are disabled — reported as unavailable in every response.
+_DISABLED_SOURCES = [
+    name.replace("query_", "")
+    for name, enabled in _SOURCE_FLAGS.items()
+    if not enabled
+]
+
 def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
     deployment = context.deployment_code
     try:
@@ -57,7 +74,7 @@ def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
 def run_agent(question: str, context: RequestContext, summary_mode: bool = False) -> dict:
     system = SUMMARY_SYSTEM_PROMPT if summary_mode else QUERY_SYSTEM_PROMPT
     messages: list[dict] = [{"role": "user", "content": question}]
-    unavailable_sources: list[str] = []
+    unavailable_sources: list[str] = list(_DISABLED_SOURCES)
     turns = 0
 
     while turns < settings.max_tool_turns:
@@ -65,7 +82,7 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
             model=settings.claude_model,
             max_tokens=4096,
             system=system,
-            tools=TOOLS,
+            tools=_ACTIVE_TOOLS,
             messages=messages,
         )
         messages.append({"role": "assistant", "content": response.content})

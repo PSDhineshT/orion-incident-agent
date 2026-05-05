@@ -7,11 +7,16 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""  # required when use_bedrock=False
     aws_bedrock_region: str = "us-west-2"
 
-    datadog_api_key: str
-    datadog_app_key: str
+    # Log source feature flags — set to false to skip that tool entirely.
+    enable_datadog: bool = True
+    enable_cloudwatch: bool = True
+    enable_kibana: bool = True
+
+    datadog_api_key: str = ""
+    datadog_app_key: str = ""
     datadog_site: str = "datadoghq.com"
-    kibana_url: str
-    kibana_api_key: str
+    kibana_url: str = ""
+    kibana_api_key: str = ""
     aws_region: str = "us-east-1"
     codebase_root: str = "/srv/pltsci/pltsci-orion"
     claude_model: str = "claude-opus-4-7"
