@@ -46,6 +46,7 @@ def test_query_cloudwatch_returns_normalised_entries():
         )
         results = cloudwatch.query_cloudwatch(LOG_GROUP, "GeocoderTimeout", "last_1_hour", "werner")
         assert isinstance(results, list)
+        assert len(results) >= 1
         for r in results:
             assert r["source"] == "cloudwatch"
             assert r["context"]["deployment_code"] == "werner"
