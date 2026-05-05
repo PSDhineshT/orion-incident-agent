@@ -60,3 +60,4 @@ def test_query_kibana_scopes_deployment_in_query(monkeypatch):
     query_kibana("context.request.decoded_path:jobs", "last_2_hours", "werner")
     query_str = captured["body"]["query"]["bool"]["must"][0]["query_string"]["query"]
     assert "@environment:werner" in query_str
+    assert "context.request.decoded_path:jobs" in query_str

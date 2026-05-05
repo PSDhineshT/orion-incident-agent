@@ -33,8 +33,8 @@ def query_kibana(query: str, time_range: str, deployment: str) -> list[dict]:
         response.raise_for_status()
         hits = response.json().get("hits", {}).get("hits", [])
         return [_normalise_kibana_log(h, deployment) for h in hits]
-    except httpx.HTTPError:
-        raise RuntimeError("kibana_unavailable")
+    except httpx.HTTPError as e:
+        raise RuntimeError("kibana_unavailable") from e
 
 def _normalise_kibana_log(hit: dict, deployment: str) -> dict:
     src = hit.get("_source", {})
