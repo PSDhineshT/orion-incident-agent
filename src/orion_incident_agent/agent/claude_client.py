@@ -35,14 +35,15 @@ _DISABLED_SOURCES = [
     if not enabled
 ]
 
-def _strip_code_fences(text: str) -> str:
-    """Remove markdown code fences so json.loads can parse Claude's response."""
+def _extract_json(text: str) -> str:
+    """Extract the first complete JSON object from Claude's response, ignoring surrounding prose or code fences."""
     text = text.strip()
-    if text.startswith("```"):
-        text = text.split("\n", 1)[-1]  # drop opening fence line
-    if text.endswith("```"):
-        text = text.rsplit("```", 1)[0]
-    return text.strip()
+    # Find the first { and last } to extract the JSON object
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        return text[start:end + 1]
+    return text
 
 
 def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
@@ -138,7 +139,7 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
             break
 
     try:
-        result = json.loads(_strip_code_fences(final_text))
+        result = json.loads(_extract_json(final_text))
     except (json.JSONDecodeError, TypeError):
         result = {
             "answer": final_text or "Unable to generate answer.",
