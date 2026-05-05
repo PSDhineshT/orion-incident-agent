@@ -12,6 +12,8 @@ from .system_prompt import QUERY_SYSTEM_PROMPT, SUMMARY_SYSTEM_PROMPT
 
 client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
+_LOG_SOURCE_TOOLS = {"query_datadog", "query_cloudwatch", "query_kibana"}
+
 def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
     deployment = context.deployment_code
     try:
@@ -76,7 +78,7 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
                     parsed_output = json.loads(raw_output)
                     if isinstance(parsed_output, dict) and "error" in parsed_output:
                         error_val = parsed_output["error"]
-                        if error_val.endswith("_unavailable"):
+                        if error_val.endswith("_unavailable") and block.name in _LOG_SOURCE_TOOLS:
                             unavailable_sources.append(error_val.replace("_unavailable", ""))
                     tool_results.append({
                         "type": "tool_result",
@@ -88,9 +90,17 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
         else:
             break
 
+    if response.stop_reason == "tool_use":
+        response = client.messages.create(
+            model=settings.claude_model,
+            max_tokens=4096,
+            system=system,
+            messages=messages,
+        )
+
     final_text = ""
     for block in response.content:
-        if hasattr(block, "text"):
+        if block.type == "text":
             final_text = block.text
             break
 
@@ -104,7 +114,7 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
         }
 
     result["unavailable_sources"] = list(
-        set(unavailable_sources + result.get("unavailable_sources", []))
+        dict.fromkeys(unavailable_sources + result.get("unavailable_sources", []))
     )
     if summary_mode:
         result.setdefault("generated_at", datetime.now(timezone.utc).isoformat())

@@ -109,3 +109,35 @@ def test_run_agent_marks_unavailable_source_on_tool_error():
         result = run_agent("Why is JOB-1 stuck?", context)
 
     assert "datadog" in result["unavailable_sources"]
+
+def test_run_agent_makes_final_call_on_budget_exhaustion(monkeypatch):
+    context = make_demo_context("werner")
+    tool_response = _make_mock_response("tool_use", [
+        {
+            "type": "tool_use",
+            "id": "toolu_003",
+            "name": "query_datadog",
+            "input": {"query": "job_id:JOB-1", "time_range": "last_1_hour"},
+        }
+    ])
+    answer_json = json.dumps({
+        "answer": "Best guess with limited data.",
+        "root_cause": None,
+        "evidence": [],
+        "code_context": None,
+        "suggested_actions": [],
+        "unavailable_sources": [],
+    })
+    final_response = _make_mock_response("end_turn", [{"type": "text", "text": answer_json}])
+
+    with patch("orion_incident_agent.agent.claude_client.client") as mock_client, \
+         patch("orion_incident_agent.agent.claude_client.query_datadog", return_value=[]), \
+         patch("orion_incident_agent.agent.claude_client.settings") as mock_settings:
+        mock_settings.max_tool_turns = 1
+        mock_settings.claude_model = "claude-test"
+        mock_client.messages.create.side_effect = [tool_response, final_response]
+        from orion_incident_agent.agent.claude_client import run_agent
+        result = run_agent("Why is JOB-1 stuck?", context)
+
+    assert result["answer"] == "Best guess with limited data."
+    assert mock_client.messages.create.call_count == 2
