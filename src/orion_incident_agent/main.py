@@ -14,7 +14,7 @@ def health():
 def query(body: QueryRequest):
     context = make_demo_context(body.deployment_code)
     result = run_agent(
-        question=f"Deployment: {body.deployment_code}\n\nQuestion: {body.question}",
+        question=body.question,
         context=context,
         summary_mode=False,
     )
@@ -23,7 +23,7 @@ def query(body: QueryRequest):
 @app.post("/incident-summary", response_model=IncidentSummaryResponse)
 def incident_summary(body: IncidentSummaryRequest):
     context = make_demo_context(body.deployment_code)
-    question = f"Deployment: {body.deployment_code}\nTime range: {body.time_range}"
+    question = f"Time range: {body.time_range}"
     if body.job_id:
         question += f"\nJob ID: {body.job_id}"
     question += "\n\nGenerate a full incident summary."
