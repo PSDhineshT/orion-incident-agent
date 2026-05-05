@@ -30,9 +30,10 @@ Log sources: Datadog (app errors, PHP exceptions), CloudWatch (queue workers, de
 QUERY_SYSTEM_PROMPT = _BASE + """
 ## Response Format
 
-Respond ONLY with valid JSON — no markdown, no prose outside the JSON:
+Your entire response MUST be a single raw JSON object. No prose before it, no prose after it, no markdown code fences, no ```json``` wrapping. Start your response with { and end with }.
 
 code_context is {"file": "...", "finding": "..."} when a code reference was found, or null.
+unavailable_sources should contain only short source names like "datadog", "cloudwatch", "kibana" — not full error messages.
 
 {
   "answer": "...",
@@ -49,9 +50,10 @@ SUMMARY_SYSTEM_PROMPT = _BASE + """
 
 Fan out to ALL available log sources. Build a complete timeline from earliest to latest. Identify root cause with a confidence level.
 
-Respond ONLY with valid JSON — no markdown, no prose outside the JSON:
+Your entire response MUST be a single raw JSON object. No prose before it, no prose after it, no markdown code fences, no ```json``` wrapping. Start your response with { and end with }.
 
 code_reference is {"file": "...", "finding": "..."} when a code reference was found, or null.
+unavailable_sources should contain only short source names like "datadog", "cloudwatch", "kibana" — not full error messages.
 
 {
   "summary": {
