@@ -41,10 +41,36 @@ def list_cloudwatch_log_groups(prefix: str = "") -> list[str]:
         raise RuntimeError("cloudwatch_unavailable") from e
 
 
-def query_cloudwatch(log_group: str, filter_pattern: str, time_range: str, deployment: str) -> list[dict]:
-    now_ms = int(time.time() * 1000)
-    seconds = _TIME_RANGE_SECONDS.get(time_range, 7200)
-    start_ms = now_ms - (seconds * 1000)
+def _resolve_time_range(
+    time_range: str,
+    start_time: str | None,
+    end_time: str | None,
+) -> tuple[int, int]:
+    """Return (start_ms, end_ms). ISO strings take priority over time_range presets."""
+    if start_time:
+        start_ms = int(datetime.fromisoformat(start_time).replace(tzinfo=timezone.utc).timestamp() * 1000)
+        end_ms = (
+            int(datetime.fromisoformat(end_time).replace(tzinfo=timezone.utc).timestamp() * 1000)
+            if end_time
+            else int(time.time() * 1000)
+        )
+    else:
+        now_ms = int(time.time() * 1000)
+        seconds = _TIME_RANGE_SECONDS.get(time_range, 7200)
+        start_ms = now_ms - (seconds * 1000)
+        end_ms = now_ms
+    return start_ms, end_ms
+
+
+def query_cloudwatch(
+    log_group: str,
+    filter_pattern: str,
+    deployment: str,
+    time_range: str = "last_2_hours",
+    start_time: str | None = None,
+    end_time: str | None = None,
+) -> list[dict]:
+    start_ms, end_ms = _resolve_time_range(time_range, start_time, end_time)
     session = _make_session()
     client = session.client("logs", region_name=settings.aws_region)
     try:
@@ -52,10 +78,52 @@ def query_cloudwatch(log_group: str, filter_pattern: str, time_range: str, deplo
             logGroupName=log_group,
             filterPattern=filter_pattern,
             startTime=start_ms,
-            endTime=now_ms,
+            endTime=end_ms,
             limit=_DEFAULT_LIMIT,
         )
         return [_normalise_cw_log(event, deployment) for event in response.get("events", [])]
+    except (botocore.exceptions.ClientError, botocore.exceptions.BotoCoreError) as e:
+        raise RuntimeError("cloudwatch_unavailable") from e
+
+
+def query_cloudwatch_insights(
+    log_group: str,
+    query_string: str,
+    deployment: str,
+    start_time: str | None = None,
+    end_time: str | None = None,
+    time_range: str = "last_2_hours",
+) -> list[dict]:
+    start_ms, end_ms = _resolve_time_range(time_range, start_time, end_time)
+    session = _make_session()
+    client = session.client("logs", region_name=settings.aws_region)
+    try:
+        response = client.start_query(
+            logGroupName=log_group,
+            startTime=start_ms // 1000,
+            endTime=end_ms // 1000,
+            queryString=query_string,
+            limit=200,
+        )
+        query_id = response["queryId"]
+        for _ in range(30):
+            time.sleep(2)
+            result = client.get_query_results(queryId=query_id)
+            if result["status"] in ("Complete", "Failed", "Cancelled", "Timeout"):
+                break
+        if result["status"] != "Complete":
+            raise RuntimeError(f"cloudwatch_insights_query_{result['status'].lower()}")
+        rows = []
+        for record in result.get("results", []):
+            row = {f["field"]: f["value"] for f in record}
+            rows.append({
+                "timestamp": row.get("@timestamp", ""),
+                "level": row.get("level", "info"),
+                "message": row.get("@message", ""),
+                "context": {**row, "deployment_code": deployment},
+                "source": "cloudwatch_insights",
+            })
+        return rows
     except (botocore.exceptions.ClientError, botocore.exceptions.BotoCoreError) as e:
         raise RuntimeError("cloudwatch_unavailable") from e
 

@@ -4,7 +4,7 @@ import anthropic
 from ..config import settings
 from ..context import RequestContext
 from ..tools.datadog import query_datadog
-from ..tools.cloudwatch import list_cloudwatch_log_groups, query_cloudwatch
+from ..tools.cloudwatch import list_cloudwatch_log_groups, query_cloudwatch, query_cloudwatch_insights
 from ..tools.kibana import query_kibana
 from ..tools.codebase import search_codebase, read_codebase_file
 from .tool_registry import TOOLS
@@ -15,13 +15,14 @@ if settings.use_bedrock:
 else:
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
-_LOG_SOURCE_TOOLS = {"query_datadog", "query_cloudwatch", "query_kibana"}
+_LOG_SOURCE_TOOLS = {"query_datadog", "query_cloudwatch", "query_cloudwatch_insights", "query_kibana"}
 
 # Maps each log-source tool name to its feature flag.
 _SOURCE_FLAGS: dict[str, bool] = {
     "query_datadog": settings.enable_datadog,
     "list_cloudwatch_log_groups": settings.enable_cloudwatch,
     "query_cloudwatch": settings.enable_cloudwatch,
+    "query_cloudwatch_insights": settings.enable_cloudwatch,
     "query_kibana": settings.enable_kibana,
 }
 
@@ -58,12 +59,23 @@ def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
                 deployment=deployment,
                 level=inputs.get("level", "error"),
             )
+        elif name == "query_cloudwatch_insights":
+            result = query_cloudwatch_insights(
+                log_group=inputs["log_group"],
+                query_string=inputs["query_string"],
+                deployment=deployment,
+                time_range=inputs.get("time_range", "last_2_hours"),
+                start_time=inputs.get("start_time"),
+                end_time=inputs.get("end_time"),
+            )
         elif name == "query_cloudwatch":
             result = query_cloudwatch(
                 log_group=inputs["log_group"],
                 filter_pattern=inputs["filter_pattern"],
-                time_range=inputs["time_range"],
                 deployment=deployment,
+                time_range=inputs.get("time_range", "last_2_hours"),
+                start_time=inputs.get("start_time"),
+                end_time=inputs.get("end_time"),
             )
         elif name == "query_kibana":
             result = query_kibana(

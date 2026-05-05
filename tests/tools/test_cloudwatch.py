@@ -47,7 +47,7 @@ def test_query_cloudwatch_returns_normalised_entries():
                 }
             ],
         )
-        results = cloudwatch.query_cloudwatch(LOG_GROUP, "GeocoderTimeout", "last_1_hour", "werner")
+        results = cloudwatch.query_cloudwatch(LOG_GROUP, "GeocoderTimeout", deployment="werner", time_range="last_1_hour")
         assert isinstance(results, list)
         assert len(results) >= 1
         for r in results:
@@ -64,4 +64,4 @@ def test_query_cloudwatch_raises_on_missing_log_group():
         reload(cloudwatch)
 
         with pytest.raises(RuntimeError, match="cloudwatch_unavailable"):
-            cloudwatch.query_cloudwatch("/orion/does-not-exist", "pattern", "last_1_hour", "werner")
+            cloudwatch.query_cloudwatch("/orion/does-not-exist", "pattern", deployment="werner", time_range="last_1_hour")

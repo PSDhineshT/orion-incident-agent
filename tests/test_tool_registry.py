@@ -7,6 +7,7 @@ def test_all_tools_defined():
         "query_datadog",
         "list_cloudwatch_log_groups",
         "query_cloudwatch",
+        "query_cloudwatch_insights",
         "query_kibana",
         "search_codebase",
         "read_codebase_file",

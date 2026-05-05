@@ -53,25 +53,76 @@ TOOLS = [
         "description": (
             "Search AWS CloudWatch logs. "
             "Use for queue worker logs, deep nested context, or when Datadog results seem truncated. "
-            "Common log groups: /orion/worker-queues, /orion/php-app."
+            "Always call list_cloudwatch_log_groups first. "
+            "For historical queries use start_time and end_time (ISO 8601, e.g. '2026-03-17T00:00:00') "
+            "instead of time_range."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "log_group": {
                     "type": "string",
-                    "description": "CloudWatch log group name, e.g. '/orion/worker-queues'",
+                    "description": "CloudWatch log group name from list_cloudwatch_log_groups",
                 },
                 "filter_pattern": {
                     "type": "string",
-                    "description": "CloudWatch filter pattern, e.g. 'JOB-8821 GeocoderTimeout'",
+                    "description": "CloudWatch filter pattern, e.g. '57679950' or 'GeocoderTimeout'",
                 },
                 "time_range": {
                     "type": "string",
                     "enum": ["last_1_hour", "last_2_hours", "last_24_hours"],
+                    "description": "Use for recent queries. Ignored when start_time is provided.",
+                },
+                "start_time": {
+                    "type": "string",
+                    "description": "ISO 8601 start time for historical queries, e.g. '2026-03-17T00:00:00'",
+                },
+                "end_time": {
+                    "type": "string",
+                    "description": "ISO 8601 end time, e.g. '2026-03-31T23:59:59'. Defaults to now if omitted.",
                 },
             },
-            "required": ["log_group", "filter_pattern", "time_range"],
+            "required": ["log_group", "filter_pattern"],
+        },
+    },
+    {
+        "name": "query_cloudwatch_insights",
+        "description": (
+            "Run a CloudWatch Logs Insights query against a log group. "
+            "Use this (not query_cloudwatch) when you need to filter on nested JSON fields "
+            "like context.request.decoded_path, context.job_id, etc. "
+            "Always call list_cloudwatch_log_groups first to confirm the log group name. "
+            "For HTTP request logs use 'pltsci-orion-public-api-laravel-requests-group-<deployment>'. "
+            "Example query: \"fields @timestamp, context.request.method, context.request.decoded_path "
+            "| filter context.request.decoded_path like /trip::57679950::61532631/ "
+            "| sort @timestamp desc | limit 200\""
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "log_group": {
+                    "type": "string",
+                    "description": "CloudWatch log group name from list_cloudwatch_log_groups",
+                },
+                "query_string": {
+                    "type": "string",
+                    "description": "CloudWatch Logs Insights query string",
+                },
+                "time_range": {
+                    "type": "string",
+                    "enum": ["last_1_hour", "last_2_hours", "last_24_hours"],
+                    "description": "Use for recent queries. Ignored when start_time is provided.",
+                },
+                "start_time": {
+                    "type": "string",
+                    "description": "ISO 8601 start time, e.g. '2026-03-17T00:00:00'",
+                },
+                "end_time": {
+                    "type": "string",
+                    "description": "ISO 8601 end time, e.g. '2026-03-31T23:59:59'",
+                },
+            },
+            "required": ["log_group", "query_string"],
         },
     },
     {
