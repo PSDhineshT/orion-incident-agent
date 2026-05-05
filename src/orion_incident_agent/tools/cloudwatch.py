@@ -20,15 +20,32 @@ def _ms_to_iso(ms: int | str) -> str:
         return str(ms)
 
 
-def query_cloudwatch(log_group: str, filter_pattern: str, time_range: str, deployment: str) -> list[dict]:
-    now_ms = int(time.time() * 1000)
-    seconds = _TIME_RANGE_SECONDS.get(time_range, 7200)
-    start_ms = now_ms - (seconds * 1000)
-    session = (
+def _make_session() -> boto3.Session:
+    return (
         boto3.Session(profile_name=settings.cloudwatch_aws_profile)
         if settings.cloudwatch_aws_profile
         else boto3.Session()
     )
+
+
+def list_cloudwatch_log_groups(prefix: str = "") -> list[str]:
+    session = _make_session()
+    client = session.client("logs", region_name=settings.aws_region)
+    try:
+        kwargs = {"limit": 50}
+        if prefix:
+            kwargs["logGroupNamePrefix"] = prefix
+        response = client.describe_log_groups(**kwargs)
+        return [g["logGroupName"] for g in response.get("logGroups", [])]
+    except (botocore.exceptions.ClientError, botocore.exceptions.BotoCoreError) as e:
+        raise RuntimeError("cloudwatch_unavailable") from e
+
+
+def query_cloudwatch(log_group: str, filter_pattern: str, time_range: str, deployment: str) -> list[dict]:
+    now_ms = int(time.time() * 1000)
+    seconds = _TIME_RANGE_SECONDS.get(time_range, 7200)
+    start_ms = now_ms - (seconds * 1000)
+    session = _make_session()
     client = session.client("logs", region_name=settings.aws_region)
     try:
         response = client.filter_log_events(

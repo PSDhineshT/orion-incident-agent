@@ -28,6 +28,24 @@ TOOLS = [
         },
     },
     {
+        "name": "list_cloudwatch_log_groups",
+        "description": (
+            "List available AWS CloudWatch log groups. "
+            "ALWAYS call this before query_cloudwatch so you know which log groups exist. "
+            "Use the prefix parameter to narrow results, e.g. '/orion' or '/kage'."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "prefix": {
+                    "type": "string",
+                    "description": "Optional log group name prefix to filter results, e.g. '/orion'",
+                },
+            },
+            "required": [],
+        },
+    },
+    {
         "name": "query_cloudwatch",
         "description": (
             "Search AWS CloudWatch logs. "

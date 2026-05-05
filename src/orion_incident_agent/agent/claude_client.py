@@ -4,7 +4,7 @@ import anthropic
 from ..config import settings
 from ..context import RequestContext
 from ..tools.datadog import query_datadog
-from ..tools.cloudwatch import query_cloudwatch
+from ..tools.cloudwatch import list_cloudwatch_log_groups, query_cloudwatch
 from ..tools.kibana import query_kibana
 from ..tools.codebase import search_codebase, read_codebase_file
 from .tool_registry import TOOLS
@@ -20,6 +20,7 @@ _LOG_SOURCE_TOOLS = {"query_datadog", "query_cloudwatch", "query_kibana"}
 # Maps each log-source tool name to its feature flag.
 _SOURCE_FLAGS: dict[str, bool] = {
     "query_datadog": settings.enable_datadog,
+    "list_cloudwatch_log_groups": settings.enable_cloudwatch,
     "query_cloudwatch": settings.enable_cloudwatch,
     "query_kibana": settings.enable_kibana,
 }
@@ -37,7 +38,9 @@ _DISABLED_SOURCES = [
 def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
     deployment = context.deployment_code
     try:
-        if name == "query_datadog":
+        if name == "list_cloudwatch_log_groups":
+            result = list_cloudwatch_log_groups(prefix=inputs.get("prefix", ""))
+        elif name == "query_datadog":
             result = query_datadog(
                 query=inputs["query"],
                 time_range=inputs["time_range"],
