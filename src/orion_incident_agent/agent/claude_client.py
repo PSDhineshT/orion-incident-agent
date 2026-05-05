@@ -35,6 +35,16 @@ _DISABLED_SOURCES = [
     if not enabled
 ]
 
+def _strip_code_fences(text: str) -> str:
+    """Remove markdown code fences so json.loads can parse Claude's response."""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1]  # drop opening fence line
+    if text.endswith("```"):
+        text = text.rsplit("```", 1)[0]
+    return text.strip()
+
+
 def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
     deployment = context.deployment_code
     try:
@@ -128,7 +138,7 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
             break
 
     try:
-        result = json.loads(final_text)
+        result = json.loads(_strip_code_fences(final_text))
     except (json.JSONDecodeError, TypeError):
         result = {
             "answer": final_text or "Unable to generate answer.",
