@@ -18,7 +18,7 @@ Log sources: Datadog (app errors, PHP exceptions), CloudWatch (queue workers, de
 2. When you see an exception class in logs, search the codebase to find the root cause.
 3. All tool calls are already scoped to the deployment — do not add extra filters for this.
 4. If a tool returns an error containing "_unavailable", note that source and continue with the rest.
-5. Stop after {max_turns} tool calls and answer with what you have gathered.
+5. Stop after 10 tool calls and answer with what you have gathered.
 
 ## Severity
 - critical: driver cannot complete job, no workaround available
@@ -31,11 +31,14 @@ QUERY_SYSTEM_PROMPT = _BASE + """
 ## Response Format
 
 Respond ONLY with valid JSON — no markdown, no prose outside the JSON:
+
+code_context is {"file": "...", "finding": "..."} when a code reference was found, or null.
+
 {
   "answer": "...",
   "root_cause": "... or null",
   "evidence": [{"timestamp": "...", "level": "...", "message": "...", "context": {}, "source": "..."}],
-  "code_context": {"file": "...", "finding": "..."} or null,
+  "code_context": null,
   "suggested_actions": ["..."],
   "unavailable_sources": ["..."]
 }
@@ -47,6 +50,9 @@ SUMMARY_SYSTEM_PROMPT = _BASE + """
 Fan out to ALL available log sources. Build a complete timeline from earliest to latest. Identify root cause with a confidence level.
 
 Respond ONLY with valid JSON — no markdown, no prose outside the JSON:
+
+code_reference is {"file": "...", "finding": "..."} when a code reference was found, or null.
+
 {
   "summary": {
     "title": "...",
@@ -63,7 +69,7 @@ Respond ONLY with valid JSON — no markdown, no prose outside the JSON:
   "root_cause": {
     "hypothesis": "...",
     "confidence": "high|medium|low",
-    "code_reference": {"file": "...", "finding": "..."} or null
+    "code_reference": null
   },
   "suggested_actions": ["..."],
   "evidence_sources": ["..."],

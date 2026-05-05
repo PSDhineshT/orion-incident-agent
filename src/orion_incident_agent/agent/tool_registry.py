@@ -21,7 +21,7 @@ TOOLS = [
                 "level": {
                     "type": "string",
                     "enum": ["debug", "info", "warning", "error"],
-                    "description": "Minimum log level to include",
+                    "description": "Exact log level to filter. Defaults to 'error'. To see warnings AND errors, omit this parameter and include level filters in your query.",
                 },
             },
             "required": ["query", "time_range"],
