@@ -103,7 +103,7 @@ def query_cloudwatch_insights(
             startTime=start_ms // 1000,
             endTime=end_ms // 1000,
             queryString=query_string,
-            limit=200,
+            limit=50,
         )
         query_id = response["queryId"]
         for _ in range(30):
@@ -115,11 +115,14 @@ def query_cloudwatch_insights(
             raise RuntimeError(f"cloudwatch_insights_query_{result['status'].lower()}")
         rows = []
         for record in result.get("results", []):
-            row = {f["field"]: f["value"] for f in record}
+            row = {f["field"]: f["value"] for f in record if f["field"] != "@message"}
+            raw_message = next((f["value"] for f in record if f["field"] == "@message"), "")
+            # Truncate raw message to avoid flooding context window with full request/response bodies
+            truncated = raw_message[:500] if len(raw_message) > 500 else raw_message
             rows.append({
                 "timestamp": row.get("@timestamp", ""),
                 "level": row.get("level", "info"),
-                "message": row.get("@message", ""),
+                "message": truncated,
                 "context": {**row, "deployment_code": deployment},
                 "source": "cloudwatch_insights",
             })

@@ -109,7 +109,13 @@ def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
     # Truncate large list results to avoid blowing the context window.
     if isinstance(result, list) and len(result) > 20:
         result = result[:20]
-    return json.dumps(result)
+    serialized = json.dumps(result)
+    # Hard cap: if a single tool result is still very large, drop entries until it fits.
+    if isinstance(result, list) and len(serialized) > 12000:
+        while len(serialized) > 12000 and result:
+            result = result[:-1]
+        serialized = json.dumps(result)
+    return serialized
 
 
 def _sources_queried(messages: list[dict]) -> set[str]:
@@ -194,12 +200,24 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
             break
 
     if response.stop_reason == "tool_use":
-        response = client.messages.create(
-            model=settings.claude_model,
-            max_tokens=4096,
-            system=system,
-            messages=messages,
-        )
+        try:
+            response = client.messages.create(
+                model=settings.claude_model,
+                max_tokens=4096,
+                system=system,
+                messages=messages,
+            )
+        except anthropic.BadRequestError as e:
+            if "prompt is too long" not in str(e):
+                raise
+            # Context too large — keep only the original question and ask for a final answer.
+            trimmed = [messages[0], {"role": "user", "content": "Context window limit reached. Based on all evidence gathered, reply with the required JSON only."}]
+            response = client.messages.create(
+                model=settings.claude_model,
+                max_tokens=4096,
+                system=system,
+                messages=trimmed,
+            )
 
     final_text = ""
     for block in response.content:
