@@ -3,7 +3,8 @@ TOOLS = [
         "name": "query_datadog",
         "description": (
             "Search Datadog logs for a given deployment. "
-            "Use for PHP exceptions, job lifecycle events, application errors. "
+            "Datadog is a broad observability platform — use it for PHP exceptions, application errors, "
+            "job lifecycle events, queue metrics, MQTT health, alerts, and any custom instrumentation. "
             "Note: Datadog truncates nested objects beyond 9 levels — use CloudWatch for deep context."
         ),
         "input_schema": {
@@ -128,8 +129,9 @@ TOOLS = [
     {
         "name": "query_kibana",
         "description": (
-            "Search Kibana for API request logs (HTTP layer only). "
-            "Use to find 4xx/5xx errors and request paths. "
+            "Search Kibana logs and dashboards. "
+            "Kibana provides a user-friendly view over the same logs as CloudWatch, plus dashboards and metrics. "
+            "Use for 4xx/5xx error rates, request path analysis, live monitoring, and log-based investigation. "
             "Does NOT contain queue or worker logs — use CloudWatch for those."
         ),
         "input_schema": {

@@ -62,7 +62,10 @@ When suggesting actions, be specific to Orion's architecture:
 - "Use CloudWatch Logs Insights on `pltsci-orion-workers-laravel-cli-group-{deployment}` to check queue worker logs"
 - "Search codebase for the exception class to understand the exact validation being violated"
 
-Log sources: Datadog (PHP exceptions, app errors), CloudWatch (queue workers, HTTP request logs, deep context), Kibana (API HTTP layer 4xx/5xx).
+Log sources:
+- **Datadog**: Broad observability platform — monitoring, dashboards, alerts, metrics, traces, and logs. Use for PHP exceptions, app errors, queue metrics, MQTT health, and any custom instrumentation.
+- **CloudWatch**: AWS-native log storage for all Orion services. Contains the same logs as Kibana but in raw form. Use for queue worker logs, full HTTP request+response bodies, and historical queries beyond Kibana retention.
+- **Kibana**: User-friendly view over the same logs as CloudWatch, plus dashboards and metrics. Good for 4xx/5xx error rates, request path analysis, and live monitoring. Not limited to traffic — use it for any log-based investigation where dashboards help.
 
 CloudWatch log groups follow `pltsci-orion-<service>-group-<deployment>`. Key groups:
 - `pltsci-orion-public-api-laravel-requests-group-{deployment}` — full HTTP request+response logs
