@@ -11,7 +11,7 @@ TOOLS = [
             "properties": {
                 "query": {
                     "type": "string",
-                    "description": "Datadog log search syntax, e.g. 'job_id:JOB-8821'",
+                    "description": "Datadog log search syntax. Deployment is already scoped via env: tag — do not add it. E.g. 'WorkflowJobNotFoundException' or 'trip::57679950::61532631'",
                 },
                 "time_range": {
                     "type": "string",

@@ -36,6 +36,18 @@ _DISABLED_SOURCES = [
     if not enabled
 ]
 
+# The query tools that represent each log source (one per source).
+_SOURCE_QUERY_TOOLS = {"query_datadog", "query_cloudwatch", "query_cloudwatch_insights", "query_kibana"}
+
+# Which sources are enabled and must be queried.
+_REQUIRED_SOURCES: dict[str, str] = {}
+if settings.enable_datadog:
+    _REQUIRED_SOURCES["datadog"] = "query_datadog"
+if settings.enable_cloudwatch:
+    _REQUIRED_SOURCES["cloudwatch"] = "query_cloudwatch or query_cloudwatch_insights"
+if settings.enable_kibana:
+    _REQUIRED_SOURCES["kibana"] = "query_kibana"
+
 def _extract_json(text: str) -> str:
     """Extract the first complete JSON object from Claude's response, ignoring surrounding prose or code fences."""
     text = text.strip()
@@ -94,26 +106,64 @@ def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
             result = {"error": f"Unknown tool: {name}"}
     except RuntimeError as e:
         result = {"error": str(e)}
+    # Truncate large list results to avoid blowing the context window.
+    if isinstance(result, list) and len(result) > 20:
+        result = result[:20]
     return json.dumps(result)
+
+
+def _sources_queried(messages: list[dict]) -> set[str]:
+    """Return the set of log source names that have been queried so far."""
+    queried = set()
+    for msg in messages:
+        if msg["role"] != "assistant":
+            continue
+        for block in msg.get("content", []):
+            if not hasattr(block, "type") or block.type != "tool_use":
+                continue
+            if block.name == "query_datadog":
+                queried.add("datadog")
+            elif block.name in ("query_cloudwatch", "query_cloudwatch_insights"):
+                queried.add("cloudwatch")
+            elif block.name == "query_kibana":
+                queried.add("kibana")
+    return queried
 
 
 def run_agent(question: str, context: RequestContext, summary_mode: bool = False) -> dict:
     system = SUMMARY_SYSTEM_PROMPT if summary_mode else QUERY_SYSTEM_PROMPT
     messages: list[dict] = [{"role": "user", "content": question}]
     unavailable_sources: list[str] = list(_DISABLED_SOURCES)
+    # Collect raw log entries per source so we can backfill evidence if Claude omits them.
+    source_evidence: dict[str, list[dict]] = {}
     turns = 0
 
     while turns < settings.max_tool_turns:
-        response = client.messages.create(
-            model=settings.claude_model,
-            max_tokens=4096,
-            system=system,
-            tools=_ACTIVE_TOOLS,
-            messages=messages,
-        )
+        try:
+            response = client.messages.create(
+                model=settings.claude_model,
+                max_tokens=4096,
+                system=system,
+                tools=_ACTIVE_TOOLS,
+                messages=messages,
+            )
+        except anthropic.BadRequestError as e:
+            if "prompt is too long" in str(e):
+                break
+            raise
         messages.append({"role": "assistant", "content": response.content})
 
         if response.stop_reason == "end_turn":
+            skipped = set(_REQUIRED_SOURCES) - _sources_queried(messages) - set(unavailable_sources)
+            if skipped and turns < settings.max_tool_turns - 1:
+                nudge = (
+                    f"You have not queried the following enabled log sources yet: {', '.join(sorted(skipped))}. "
+                    f"You MUST query them before giving your final answer. "
+                    f"Call the appropriate tools now."
+                )
+                messages.append({"role": "user", "content": nudge})
+                turns += 1
+                continue
             break
 
         if response.stop_reason == "tool_use":
@@ -126,6 +176,13 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
                         error_val = parsed_output["error"]
                         if error_val.endswith("_unavailable") and block.name in _LOG_SOURCE_TOOLS:
                             unavailable_sources.append(error_val.replace("_unavailable", ""))
+                    elif isinstance(parsed_output, list) and block.name in _LOG_SOURCE_TOOLS:
+                        # Track raw results so we can backfill evidence later.
+                        source_name = (
+                            "cloudwatch" if block.name in ("query_cloudwatch", "query_cloudwatch_insights")
+                            else block.name.replace("query_", "")
+                        )
+                        source_evidence.setdefault(source_name, []).extend(parsed_output)
                     tool_results.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,
@@ -162,6 +219,12 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
     result["unavailable_sources"] = list(
         dict.fromkeys(unavailable_sources + result.get("unavailable_sources", []))
     )
+
+    # Backfill evidence for any source Claude queried but didn't include in its JSON.
+    existing_sources = {e.get("source", "").split("_")[0] for e in result.get("evidence", [])}
+    for source_name, entries in source_evidence.items():
+        if source_name not in existing_sources and entries:
+            result.setdefault("evidence", []).extend(entries[:5])
     if summary_mode:
         result.setdefault("generated_at", datetime.now(timezone.utc).isoformat())
     return result

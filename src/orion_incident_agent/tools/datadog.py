@@ -9,7 +9,7 @@ _TIME_RANGE_SECONDS = {
 
 def query_datadog(query: str, time_range: str, deployment: str, level: str = "error") -> list[dict]:
     seconds = _TIME_RANGE_SECONDS.get(time_range, 7200)
-    scoped_query = f"{query} deployment:{deployment} level:{level}"
+    scoped_query = f"{query} env:{deployment} status:{level}"
     try:
         response = httpx.post(
             f"https://api.{settings.datadog_site}/api/v2/logs/events/search",

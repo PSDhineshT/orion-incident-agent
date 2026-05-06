@@ -19,10 +19,16 @@ Always call list_cloudwatch_log_groups with prefix="pltsci-orion" first, then fi
 ## Rules
 
 1. Always call tools to gather evidence BEFORE answering. Never guess without data.
-2. When you see an exception class in logs, search the codebase to find the root cause.
-3. All tool calls are already scoped to the deployment — do not add extra filters for this.
-4. If a tool returns an error containing "_unavailable", note that source and continue with the rest.
-5. Stop after 10 tool calls and answer with what you have gathered.
+2. You MUST query every enabled log source before answering — one source is never enough. Required sequence:
+   - If Datadog is available: call query_datadog
+   - If CloudWatch is available: call list_cloudwatch_log_groups, then query_cloudwatch or query_cloudwatch_insights
+   - If Kibana is available: call query_kibana
+   Do NOT skip a source because another already returned results. Getting results from Datadog does NOT mean you can skip CloudWatch.
+3. When you see an exception class in logs, search the codebase to find the root cause.
+4. All tool calls are already scoped to the deployment — do not add extra filters for this.
+5. If a tool returns an error containing "_unavailable", note that source and continue with the rest.
+6. Stop after 15 tool calls and answer with what you have gathered.
+7. Include evidence from every source that returned results — do not discard results from one source because another already answered the question.
 
 ## Severity
 - critical: driver cannot complete job, no workaround available
