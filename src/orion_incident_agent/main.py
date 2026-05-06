@@ -7,23 +7,32 @@ from .agent.claude_client import run_agent
 
 app = FastAPI(title="Orion Incident Agent")
 
-# Matches job IDs like trip::57679950::61532631 anywhere in the question text.
-_JOB_ID_RE = re.compile(r"(trip::[0-9]+::[0-9]+)")
+# Matches trip::X::Y or plain numeric job IDs like 14491362
+_JOB_ID_TRIP_RE = re.compile(r"(trip::[0-9]+::[0-9]+)")
+_JOB_ID_PLAIN_RE = re.compile(r"\bjob[:\s#]*([0-9]{6,})\b", re.IGNORECASE)
 
 
 def _insights_hint(question: str, deployment_code: str, start_time: str | None, end_time: str | None) -> str:
     """Append a ready-made Logs Insights query hint when a job ID is found in the question."""
-    match = _JOB_ID_RE.search(question)
-    if not match:
+    trip_match = _JOB_ID_TRIP_RE.search(question)
+    plain_match = _JOB_ID_PLAIN_RE.search(question)
+
+    if trip_match:
+        filter_expr = f"context.request.decoded_path like /{trip_match.group(1)}/"
+    elif plain_match:
+        filter_expr = f"context.request.decoded_path like /{plain_match.group(1)}/"
+    else:
         return question
-    job_id = match.group(1)
+
     log_group = f"pltsci-orion-public-api-laravel-requests-group-{deployment_code}"
     hint = (
-        f"\nTo find HTTP request logs for this job use CloudWatch Logs Insights with:\n"
+        f"\nDeployment is '{deployment_code}'. "
+        f"To find HTTP request logs for this job use CloudWatch Logs Insights with:\n"
         f"  log group: {log_group}\n"
-        f"  query: fields @timestamp, context.request.method, context.request.decoded_path"
-        f" | filter context.request.decoded_path like /{job_id}/"
-        f" | sort @timestamp desc | limit 200"
+        f"  query: fields @timestamp, context.request.method, context.request.decoded_path,"
+        f" context.response.status"
+        f" | filter {filter_expr}"
+        f" | sort @timestamp asc | limit 200"
     )
     if start_time:
         hint += f"\n  start_time: {start_time}"
@@ -59,6 +68,7 @@ def incident_summary(body: IncidentSummaryRequest):
         question += f"\nJob ID: {body.job_id}"
     if body.start_time and body.start_time not in question:
         question += f"\nSearch from {body.start_time} to {body.end_time or 'now'}."
+    question += f"\nDeployment: {body.deployment_code}. Only query log groups ending in '-{body.deployment_code}'."
     question += "\n\nGenerate a full incident summary."
     question = _insights_hint(question, body.deployment_code, body.start_time, body.end_time)
     result = run_agent(question=question, context=context, summary_mode=True)
