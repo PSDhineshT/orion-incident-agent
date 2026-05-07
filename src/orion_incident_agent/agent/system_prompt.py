@@ -14,10 +14,21 @@ _BASE = """You are an incident intelligence agent for Platform Science's Orion p
 - `WorkflowStatusChangeException`: invalid job status transition
 
 **API patterns** (CloudWatch requests log):
-- `GET api/drivers/{id}/jobs` — fetches active jobs; returning 2+ = incident
-- `PUT/PATCH api/drivers/{id}/jobs/{job_id}` — driver sync / status change
-- `POST api/jobs/{job_id}/steps/{step_id}/tasks/{task_id}/status` — task completion
-- `POST api/jobs/{job_id}/steps/{step_id}/bypass` — dispatcher bypasses step
+
+Driver-side (tablet app → Orion):
+- `GET api/drivers/{id}/jobs` — driver fetches their active jobs; returning 2+ active = incident
+- `PATCH api/drivers/{id}/jobs/{job_id}/status` — driver changes job status (e.g. `active`, `driver_declined`)
+- `PUT api/drivers/{id}/jobs/{job_id}/steps/{step_id}` — driver updates/completes a step
+- `POST api/jobs/{job_id}/steps/{step_id}/tasks/{task_id}/status` — driver completes a task
+- `GET api/preplans` — driver fetches offered preplans
+
+TMS/Dispatcher-side (TMS or PS web portal → Orion):
+- `POST api/drivers/{id}/jobs` — TMS creates a new job for a driver
+- `PUT api/drivers/{id}/jobs/{job_id}` — TMS updates job details
+- `PATCH api/jobs/{job_id}/status` — TMS changes job status (e.g. `tms_withdrawn`, `tms_completed`)
+- `DELETE api/jobs/{job_id}` — TMS deletes a job
+- `POST api/drivers/{id}/preplans` — TMS sends a preplan offer to a driver
+- `POST api/jobs/{job_id}/steps/{step_id}/bypass` — dispatcher bypasses a step on behalf of driver
 
 **Known incident patterns**:
 1. **Driver stuck / job re-opening**: Look for GET returning 2+ active jobs or `DeviceOutOfSyncLogicException`. Fix: TMS withdraws stale job via `PATCH api/jobs/{id}/status` → `tms_withdrawn`; driver force-refreshes tablet.
