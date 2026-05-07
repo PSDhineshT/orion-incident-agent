@@ -2,7 +2,7 @@ import re
 from fastapi import FastAPI
 from .context import make_demo_context
 from .models.request import QueryRequest, IncidentSummaryRequest
-from .models.response import QueryResponse, IncidentSummaryResponse
+from .models.response import QueryResponse, IncidentSummaryResponse, filter_query_response, filter_summary_response
 from .agent.claude_client import run_agent
 
 app = FastAPI(title="Orion Incident Agent")
@@ -44,7 +44,7 @@ def _insights_hint(question: str, deployment_code: str, start_time: str | None, 
 def health():
     return {"status": "ok"}
 
-@app.post("/query", response_model=QueryResponse)
+@app.post("/query")
 def query(body: QueryRequest):
     context = make_demo_context(body.deployment_code)
     question = body.question
@@ -52,9 +52,9 @@ def query(body: QueryRequest):
         question += f"\nSearch from {body.start_time} to {body.end_time or 'now'}."
     question = _insights_hint(question, body.deployment_code, body.start_time, body.end_time)
     result = run_agent(question=question, context=context, summary_mode=False)
-    return QueryResponse(**result)
+    return filter_query_response(result, body.role)
 
-@app.post("/incident-summary", response_model=IncidentSummaryResponse)
+@app.post("/incident-summary")
 def incident_summary(body: IncidentSummaryRequest):
     context = make_demo_context(body.deployment_code)
     # Start with the user's free-form question if provided, otherwise build from fields
@@ -72,4 +72,4 @@ def incident_summary(body: IncidentSummaryRequest):
     question += "\n\nGenerate a full incident summary."
     question = _insights_hint(question, body.deployment_code, body.start_time, body.end_time)
     result = run_agent(question=question, context=context, summary_mode=True)
-    return IncidentSummaryResponse(**result)
+    return filter_summary_response(result, body.role)

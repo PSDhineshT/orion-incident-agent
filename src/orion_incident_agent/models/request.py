@@ -1,5 +1,8 @@
 from datetime import datetime, timezone, timedelta
+from typing import Literal
 from pydantic import BaseModel, model_validator
+
+Role = Literal["engineer", "product_owner", "dispatcher", "driver"]
 
 _RETENTION_DAYS = 180
 
@@ -22,6 +25,7 @@ def _check_retention(start_time: str | None) -> None:
 class QueryRequest(BaseModel):
     question: str
     deployment_code: str
+    role: Role = "engineer"
     start_time: str | None = None
     end_time: str | None = None
 
@@ -34,6 +38,7 @@ class QueryRequest(BaseModel):
 class IncidentSummaryRequest(BaseModel):
     question: str | None = None
     deployment_code: str
+    role: Role = "engineer"
     job_id: str | None = None
     time_range: str = "last_2_hours"
     start_time: str | None = None
