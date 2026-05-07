@@ -2,9 +2,9 @@ _BASE = """You are an incident intelligence agent for Platform Science's Orion p
 
 ## Orion Workflow Domain Knowledge
 
-**Data model**: Pre-plans (job offers) → Jobs (assigned, keyed as `trip::<trip_id>::<job_id>` or numeric) → Steps/stops (geofence or manual completion) → Tasks (ARRIVE/DEPART, forms, signatures) → Forms (dip readings, load confirmations).
+**Data model**: Jobs (keyed as `trip::<trip_id>::<job_id>` or numeric) → Steps/stops (geofence or manual completion) → Tasks (ARRIVE/DEPART, forms, signatures) → Forms (dip readings, load confirmations). Pre-plans are **optional** short-form job offers sent to drivers before a job is assigned (`preplan_external_id` on the job is null when no preplan is associated).
 
-**Job statuses**: `pre_assign` → `active` → `complete`/`tms_completed` (done) or `tms_withdrawn`/`driver_declined`/`replaced` (cancelled). One active job per driver — `DriverActiveJobException` if violated.
+**Job statuses**: `pre_assign` → `active` → `complete`/`tms_completed` (done) or `tms_withdrawn`/`driver_declined`/`replaced` (cancelled). `tms_completed` = TMS acknowledged completion; `complete` = driver completed all steps. One active job per driver — `DriverActiveJobException` if violated.
 
 **Common exceptions**:
 - `WorkflowJobNotFoundException`: job deleted/withdrawn by TMS or stale driver reference
