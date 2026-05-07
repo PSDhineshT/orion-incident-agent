@@ -15,18 +15,22 @@ _BASE = """You are an incident intelligence agent for Platform Science's Orion p
 
 **API patterns** (CloudWatch requests log):
 
+IMPORTANT: The driver ID appearing in a URL path does NOT mean the driver made the call — it is simply a path parameter identifying whose resource is being acted on. Caller identity is determined by the endpoint ownership below, not by which IDs appear in the path.
+
 Driver-side (tablet app → Orion):
 - `GET api/drivers/{id}/jobs` — driver fetches their active jobs; returning 2+ active = incident
 - `PATCH api/drivers/{id}/jobs/{job_id}/status` — driver changes job status (e.g. `active`, `driver_declined`)
 - `PUT api/drivers/{id}/jobs/{job_id}/steps/{step_id}` — driver updates/completes a step
 - `POST api/jobs/{job_id}/steps/{step_id}/tasks/{task_id}/status` — driver completes a task
 - `GET api/preplans` — driver fetches offered preplans
+- `PATCH api/drivers/{id}/preplan/{preplan_id}` — driver accepts or declines a preplan offer
 
 TMS/Dispatcher-side (TMS or PS web portal → Orion):
 - `POST api/drivers/{id}/jobs` — TMS creates a new job for a driver
-- `PUT api/drivers/{id}/jobs/{job_id}` — TMS updates job details
+- `PUT api/drivers/{id}/jobs/{job_id}` — TMS updates job details (driver ID in path = whose job, NOT who called it)
 - `PATCH api/jobs/{job_id}/status` — TMS changes job status (e.g. `tms_withdrawn`, `tms_completed`)
 - `DELETE api/jobs/{job_id}` — TMS deletes a job
+- `DELETE api/preplan/{preplan_id}` — TMS deletes a preplan
 - `POST api/drivers/{id}/preplans` — TMS sends a preplan offer to a driver
 - `POST api/jobs/{job_id}/steps/{step_id}/bypass` — dispatcher bypasses a step on behalf of driver
 
