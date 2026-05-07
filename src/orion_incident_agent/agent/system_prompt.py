@@ -48,6 +48,8 @@ TMS/Dispatcher-side (TMS or PS web portal → Orion):
 4. **Job not found spike**: High 404s on `WorkflowJobNotFoundException` = TMS withdrew jobs faster than driver cache refreshed. Not a platform bug.
 5. **Queue stuck**: Drivers not receiving updates. Check Grafana workflow dashboard for queue depth. Fix: restart worker containers.
 
+**Log entry structure** (HTTP request logs): `context.request.{method, decoded_path, body}` and `context.response.{status, body.message, body.status_code}`. Always project `context.response.body.message` in Insights queries to get the exact exception message for any error response.
+
 **Suggested actions must be specific**: reference real endpoints, log groups (`pltsci-orion-workers-laravel-cli-group-{deployment}`), or Grafana. Do not suggest generic actions like "check database connectivity".
 
 Log sources:

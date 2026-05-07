@@ -94,9 +94,14 @@ TOOLS = [
             "like context.request.decoded_path, context.job_id, etc. "
             "Always call list_cloudwatch_log_groups first to confirm the log group name. "
             "For HTTP request logs use 'pltsci-orion-public-api-laravel-requests-group-<deployment>'. "
-            "Example query: \"fields @timestamp, context.request.method, context.request.decoded_path "
+            "Log entry structure: context.request.{method,decoded_path,body}, "
+            "context.response.{status,body.message,body.status_code}. "
+            "For 4xx/5xx errors always include context.response.body.message in your fields clause "
+            "to get the exact exception message (e.g. 'Cannot modify completed step ...'). "
+            "Example query: \"fields @timestamp, context.request.method, context.request.decoded_path, "
+            "context.response.status, context.response.body.message "
             "| filter context.request.decoded_path like /trip::57679950::61532631/ "
-            "| sort @timestamp desc | limit 200\""
+            "| sort @timestamp asc | limit 200\""
         ),
         "input_schema": {
             "type": "object",

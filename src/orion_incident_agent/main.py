@@ -30,7 +30,7 @@ def _insights_hint(question: str, deployment_code: str, start_time: str | None, 
         f"To find HTTP request logs for this job use CloudWatch Logs Insights with:\n"
         f"  log group: {log_group}\n"
         f"  query: fields @timestamp, context.request.method, context.request.decoded_path,"
-        f" context.response.status, context.response.body"
+        f" context.response.status, context.response.body.message"
         f" | filter {filter_expr}"
         f" | sort @timestamp asc | limit 200"
     )
