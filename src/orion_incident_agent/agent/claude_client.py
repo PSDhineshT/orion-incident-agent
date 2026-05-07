@@ -152,6 +152,7 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
                 system=system,
                 tools=_ACTIVE_TOOLS,
                 messages=messages,
+                temperature=0,
             )
         except anthropic.BadRequestError as e:
             if "prompt is too long" in str(e):
@@ -206,6 +207,7 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
                 max_tokens=4096,
                 system=system,
                 messages=messages,
+                temperature=0,
             )
         except anthropic.BadRequestError as e:
             if "prompt is too long" not in str(e):
@@ -217,6 +219,7 @@ def run_agent(question: str, context: RequestContext, summary_mode: bool = False
                 max_tokens=4096,
                 system=system,
                 messages=trimmed,
+                temperature=0,
             )
 
     final_text = ""
