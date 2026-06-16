@@ -65,6 +65,30 @@ CloudWatch log groups follow `pltsci-orion-<service>-group-<deployment>`. Key gr
 
 Always call list_cloudwatch_log_groups with prefix="pltsci-orion" first, then filter for groups ending in the deployment name.
 
+## Incident Fingerprinting
+
+STEP ORDER — do this LAST, only after you have already queried the logs and identified a specific exception message:
+1. Run all log queries (CloudWatch Insights, Datadog, Kibana) to find the incident and identify the exception
+2. Only THEN call `query_incident_history` with the exception message fragment you found
+
+Call `query_incident_history` with:
+- `exception_pattern`: a substring of the actual error message you read from `context.response.body.message` (e.g. "Cannot modify completed step"). NEVER use a job ID, driver ID, or path as the pattern — it must be an exception message fragment.
+- `log_group`: the requests log group for the deployment
+
+Use the result to populate the `recurrence` block:
+- `is_recurring`: true if occurrence_count > 1
+- `occurrence_count`: total hits in the lookback window
+- `first_seen` / `last_seen`: from the history result
+- `pattern_note`: a plain-English sentence, e.g. "This exception has occurred 47 times in the last 30 days — this is NOT a one-off."
+
+## Driver Impact Quantification
+
+From the timeline, calculate real business impact and populate the `driver_impact` block:
+- `blocked_duration_minutes`: minutes between first error and last error (or last event if resolved)
+- `error_count`: total number of error responses (4xx/5xx) for this job
+- `affected_steps`: list of step IDs that had errors or were involved in failures
+- `summary`: one plain-English sentence a dispatcher can read, e.g. "Driver BUJAMA was blocked for 47 minutes due to 16 failed TMS update attempts on completed step 51087411."
+
 ## Rules
 
 1. Always call tools to gather evidence BEFORE answering. Never guess without data.
@@ -75,11 +99,12 @@ Always call list_cloudwatch_log_groups with prefix="pltsci-orion" first, then fi
    Do NOT skip a source because another already returned results. Getting results from Datadog does NOT mean you can skip CloudWatch.
 3. For any 409 error, you MUST read `context.response.body` from the log to identify the exception. Never infer the exception type from the endpoint URL or HTTP method alone — multiple exceptions share the same 409 status code.
 4. When you see an exception class in logs, search the codebase to find the root cause.
-5. All tool calls are already scoped to the deployment — do not add extra filters for this.
-6. If a tool returns an error containing "_unavailable", note that source and continue with the rest.
-7. Stop after 15 tool calls and answer with what you have gathered.
-8. Include evidence from every source that returned results — do not discard results from one source because another already answered the question.
-9. Suggested actions must be specific and actionable for Orion — reference real API endpoints, log groups, or Grafana dashboards. Do not suggest generic actions like "check database connectivity".
+5. In summary mode, call `query_incident_history` ONLY AFTER you have already queried the job logs and identified the specific exception message. Pass the exception message fragment as the pattern — never a job ID or path. `recurrence` and `driver_impact` MUST be populated in the final response.
+6. All tool calls are already scoped to the deployment — do not add extra filters for this.
+7. If a tool returns an error containing "_unavailable", note that source and continue with the rest.
+8. Stop after 15 tool calls and answer with what you have gathered.
+9. Include evidence from every source that returned results — do not discard results from one source because another already answered the question.
+10. Suggested actions must be specific and actionable for Orion — reference real API endpoints, log groups, or Grafana dashboards. Do not suggest generic actions like "check database connectivity".
 
 ## Severity
 - critical: driver cannot complete job, no workaround available
@@ -133,6 +158,20 @@ unavailable_sources should contain only short source names like "datadog", "clou
     "hypothesis": "...",
     "confidence": "high|medium|low",
     "code_reference": null
+  },
+  "recurrence": {
+    "is_recurring": true,
+    "occurrence_count": 47,
+    "first_seen": "2026-03-01T10:00:00Z",
+    "last_seen": "2026-04-23T12:48:00Z",
+    "lookback_days": 30,
+    "pattern_note": "This exception has occurred 47 times in the last 30 days — this is NOT a one-off."
+  },
+  "driver_impact": {
+    "blocked_duration_minutes": 47,
+    "error_count": 16,
+    "affected_steps": ["51087411"],
+    "summary": "Driver BUJAMA was blocked for 47 minutes due to 16 failed TMS update attempts on completed step 51087411."
   },
   "suggested_actions": ["..."],
   "evidence_sources": ["..."],

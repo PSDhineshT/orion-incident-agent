@@ -115,7 +115,7 @@ def query_cloudwatch_insights(
             raise RuntimeError(f"cloudwatch_insights_query_{result['status'].lower()}")
         rows = []
         for record in result.get("results", []):
-            row = {f["field"]: f["value"] for f in record if f["field"] != "@message"}
+            row = {f["field"]: f["value"] for f in record if f["field"] not in ("@message", "@ptr")}
             raw_message = next((f["value"] for f in record if f["field"] == "@message"), "")
             # Truncate raw message to avoid flooding context window with full request/response bodies
             truncated = raw_message[:500] if len(raw_message) > 500 else raw_message
@@ -127,6 +127,69 @@ def query_cloudwatch_insights(
                 "source": "cloudwatch_insights",
             })
         return rows
+    except (botocore.exceptions.ClientError, botocore.exceptions.BotoCoreError) as e:
+        raise RuntimeError("cloudwatch_unavailable") from e
+
+
+def query_incident_history(
+    exception_pattern: str,
+    deployment: str,
+    log_group: str,
+    lookback_days: int = 30,
+) -> dict:
+    """Search the last `lookback_days` for the same exception pattern and return a recurrence summary."""
+    end_ms = int(time.time() * 1000)
+    start_ms = end_ms - (lookback_days * 86400 * 1000)
+    session = _make_session()
+    client = session.client("logs", region_name=settings.aws_region)
+    try:
+        query_string = (
+            f"fields @timestamp, context.request.decoded_path, context.response.body.message, "
+            f"context.request.method"
+            f" | filter context.response.body.message like /{exception_pattern}/"
+            f" | sort @timestamp asc | limit 1000"
+        )
+        response = client.start_query(
+            logGroupName=log_group,
+            startTime=start_ms // 1000,
+            endTime=end_ms // 1000,
+            queryString=query_string,
+            limit=1000,
+        )
+        query_id = response["queryId"]
+        for _ in range(30):
+            time.sleep(2)
+            result = client.get_query_results(queryId=query_id)
+            if result["status"] in ("Complete", "Failed", "Cancelled", "Timeout"):
+                break
+        if result["status"] != "Complete":
+            raise RuntimeError(f"cloudwatch_insights_query_{result['status'].lower()}")
+
+        records = result.get("results", [])
+        if not records:
+            return {"occurrence_count": 0, "first_seen": None, "last_seen": None, "affected_paths": [], "lookback_days": lookback_days}
+
+        # Collect unique decoded paths and timestamps
+        paths: dict[str, int] = {}
+        timestamps = []
+        for record in records:
+            row = {f["field"]: f["value"] for f in record}
+            ts = row.get("@timestamp", "")
+            path = row.get("context.request.decoded_path", "unknown")
+            if ts:
+                timestamps.append(ts)
+            paths[path] = paths.get(path, 0) + 1
+
+        timestamps.sort()
+        top_paths = sorted(paths.items(), key=lambda x: x[1], reverse=True)[:5]
+
+        return {
+            "occurrence_count": len(records),
+            "first_seen": timestamps[0] if timestamps else None,
+            "last_seen": timestamps[-1] if timestamps else None,
+            "lookback_days": lookback_days,
+            "top_affected_paths": [{"path": p, "count": c} for p, c in top_paths],
+        }
     except (botocore.exceptions.ClientError, botocore.exceptions.BotoCoreError) as e:
         raise RuntimeError("cloudwatch_unavailable") from e
 

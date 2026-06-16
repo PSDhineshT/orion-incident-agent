@@ -25,19 +25,22 @@ def _insights_hint(question: str, deployment_code: str, start_time: str | None, 
         return question
 
     log_group = f"pltsci-orion-public-api-laravel-requests-group-{deployment_code}"
+    time_params = ""
+    if start_time:
+        time_params += f"\n  start_time: {start_time}"
+    if end_time:
+        time_params += f"\n  end_time: {end_time}"
+
     hint = (
-        f"\nDeployment is '{deployment_code}'. "
-        f"To find HTTP request logs for this job use CloudWatch Logs Insights with:\n"
-        f"  log group: {log_group}\n"
-        f"  query: fields @timestamp, context.request.method, context.request.decoded_path,"
+        f"\n\nMANDATORY FIRST STEP: Before any other tool call, run query_cloudwatch_insights with:\n"
+        f"  log_group: {log_group}\n"
+        f"  query_string: fields @timestamp, context.request.method, context.request.decoded_path,"
         f" context.response.status, context.response.body.message"
         f" | filter {filter_expr}"
         f" | sort @timestamp asc | limit 200"
+        f"{time_params}\n"
+        f"This is the ONLY reliable way to find all activity for this job. Do NOT use generic queries."
     )
-    if start_time:
-        hint += f"\n  start_time: {start_time}"
-    if end_time:
-        hint += f"\n  end_time: {end_time}"
     return question + hint
 
 @app.get("/health")

@@ -132,6 +132,34 @@ TOOLS = [
         },
     },
     {
+        "name": "query_incident_history",
+        "description": (
+            "Search the last 30 days of CloudWatch request logs for recurring occurrences of the same exception pattern. "
+            "Call this after identifying an exception (e.g. 'CompletedStepCannotBeModified', 'ExistingActiveJob') "
+            "to determine if it is a one-off or a recurring pattern. "
+            "Returns: total occurrence count, first/last seen timestamps, and top affected API paths. "
+            "Always call list_cloudwatch_log_groups first to confirm the log group name."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "exception_pattern": {
+                    "type": "string",
+                    "description": "Substring to search for in context.response.body.message, e.g. 'Cannot modify completed step' or 'already has an active job'",
+                },
+                "log_group": {
+                    "type": "string",
+                    "description": "CloudWatch log group name, e.g. 'pltsci-orion-public-api-laravel-requests-group-cre'",
+                },
+                "lookback_days": {
+                    "type": "integer",
+                    "description": "How many days back to search (default 30, max 90)",
+                },
+            },
+            "required": ["exception_pattern", "log_group"],
+        },
+    },
+    {
         "name": "query_kibana",
         "description": (
             "Search Kibana logs and dashboards. "

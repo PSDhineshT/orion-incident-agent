@@ -4,7 +4,7 @@ import anthropic
 from ..config import settings
 from ..context import RequestContext
 from ..tools.datadog import query_datadog
-from ..tools.cloudwatch import list_cloudwatch_log_groups, query_cloudwatch, query_cloudwatch_insights
+from ..tools.cloudwatch import list_cloudwatch_log_groups, query_cloudwatch, query_cloudwatch_insights, query_incident_history
 from ..tools.kibana import query_kibana
 from ..tools.codebase import search_codebase, read_codebase_file
 from .tool_registry import TOOLS
@@ -94,6 +94,13 @@ def _execute_tool(name: str, inputs: dict, context: RequestContext) -> str:
                 query=inputs["query"],
                 time_range=inputs["time_range"],
                 deployment=deployment,
+            )
+        elif name == "query_incident_history":
+            result = query_incident_history(
+                exception_pattern=inputs["exception_pattern"],
+                deployment=deployment,
+                log_group=inputs["log_group"],
+                lookback_days=inputs.get("lookback_days", 30),
             )
         elif name == "search_codebase":
             result = search_codebase(keyword=inputs["keyword"])

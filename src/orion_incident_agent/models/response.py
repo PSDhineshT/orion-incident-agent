@@ -45,10 +45,26 @@ class RootCause(BaseModel):
     confidence: str
     code_reference: CodeContext | None = None
 
+class Recurrence(BaseModel):
+    is_recurring: bool
+    occurrence_count: int
+    first_seen: str | None = None
+    last_seen: str | None = None
+    lookback_days: int = 30
+    pattern_note: str
+
+class DriverImpact(BaseModel):
+    blocked_duration_minutes: int | None = None
+    error_count: int
+    affected_steps: list[str] = []
+    summary: str
+
 class IncidentSummaryResponse(BaseModel):
     summary: SummaryHeader
     timeline: list[TimelineEvent]
     root_cause: RootCause
+    recurrence: Recurrence | None = None
+    driver_impact: DriverImpact | None = None
     suggested_actions: list[str]
     evidence_sources: list[str]
     generated_at: str
@@ -95,7 +111,7 @@ def filter_summary_response(response: dict, role: str) -> dict:
     summary = response.get("summary", {})
     affected = summary.get("affected", {})
 
-    # product_owner: full summary header, timeline, root_cause (no code ref), suggested_actions
+    # product_owner: summary, timeline, root_cause (no code ref), recurrence, driver_impact, suggested_actions
     if role == "product_owner":
         root_cause = response.get("root_cause", {})
         return {
@@ -110,25 +126,33 @@ def filter_summary_response(response: dict, role: str) -> dict:
                 "hypothesis": root_cause.get("hypothesis"),
                 "confidence": root_cause.get("confidence"),
             },
+            "recurrence": response.get("recurrence"),
+            "driver_impact": response.get("driver_impact"),
             "suggested_actions": response.get("suggested_actions", []),
             "generated_at": response.get("generated_at"),
         }
 
-    # dispatcher: severity, status, affected, root_cause hypothesis, suggested_actions — no timeline
+    # dispatcher: severity, status, affected, root_cause, driver_impact, recurrence pattern note, suggested_actions
     if role == "dispatcher":
         root_cause = response.get("root_cause", {})
+        recurrence = response.get("recurrence", {}) or {}
+        driver_impact = response.get("driver_impact")
         return {
             "severity": summary.get("severity"),
             "status": summary.get("status"),
             "affected": affected,
             "root_cause": root_cause.get("hypothesis"),
+            "driver_impact": driver_impact,
+            "recurrence_note": recurrence.get("pattern_note"),
             "suggested_actions": response.get("suggested_actions", []),
         }
 
-    # driver: plain answer from title + suggested_actions
+    # driver: situation + driver impact summary + suggested_actions
     if role == "driver":
+        driver_impact = response.get("driver_impact", {}) or {}
         return {
             "situation": summary.get("title"),
+            "impact": driver_impact.get("summary"),
             "suggested_actions": response.get("suggested_actions", []),
         }
 
